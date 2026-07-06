@@ -2,13 +2,17 @@
 // Network calls to the Open-Meteo forecast API are intentionally NOT cached here;
 // the app itself handles forecast caching/staleness in localStorage.
 
-var CACHE_NAME = 'hydro-sd-v1';
+var CACHE_NAME = 'hydro-sd-v2';
 var SHELL_FILES = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './favicon.svg',
+  './favicon-32x32.png',
+  './favicon-16x16.png',
+  './favicon.ico'
 ];
 
 self.addEventListener('install', function(event){

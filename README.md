@@ -9,7 +9,8 @@ A climate-aware water tracker. Single-file, vanilla HTML/CSS/JS, no build step, 
 | `index.html` | The entire app — markup, styles, and logic in one file |
 | `manifest.json` | PWA manifest (name, icons, theme colors) for home-screen install |
 | `sw.js` | Service worker — caches the app shell so it loads offline |
-| `icon-192.png`, `icon-512.png` | App icons |
+| `icon-192.png`, `icon-512.png` | App icons (home-screen install) |
+| `favicon.svg`, `favicon-32x32.png`, `favicon-16x16.png`, `favicon.ico` | Browser tab favicon |
 
 ## Deploying
 
