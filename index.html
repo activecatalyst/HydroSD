@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0B0B0D">
+<title>Hydro SD</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#0B0B0D;
+  --panel:#141416;
+  --panel2:#1b1b1e;
+  --graphite:#2a2a2e;
+  --graphite-light:#3c3c41;
+  --text:#e9e7e3;
+  --text-dim:#8a8a90;
+  --text-dimmer:#5c5c62;
+  --orange:#19C3F2;
+  --orange-dim:#146b85;
+  --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overscroll-behavior:none;}
+body{display:flex;flex-direction:column;min-height:100vh;padding-bottom:env(safe-area-inset-bottom);}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;}
+header h1{font-size:15px;font-weight:600;letter-spacing:0.04em;color:var(--text-dim);margin:0;text-transform:uppercase;}
+.gear-btn{background:none;border:none;color:var(--text-dim);font-size:22px;padding:6px;cursor:pointer;line-height:1;}
+.gear-btn:active{color:var(--orange);}
+
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 18px 24px;gap:14px;}
+
+.math-line{width:100%;max-width:420px;}
+details.math{background:var(--panel);border-radius:12px;padding:10px 14px;}
+details.math summary{cursor:pointer;color:var(--text-dim);font-size:13px;list-style:none;display:flex;justify-content:space-between;align-items:center;}
+details.math summary::-webkit-details-marker{display:none;}
+details.math summary .target-num{color:var(--orange);font-weight:600;font-size:15px;}
+details.math .breakdown{margin-top:8px;font-size:13px;color:var(--text-dim);line-height:1.6;}
+details.math .breakdown .stale{color:var(--orange-dim);}
+
+.vessel-wrap{position:relative;width:min(58vw,220px);margin:6px 0;}
+svg#vessel{width:100%;height:auto;display:block;overflow:visible;}
+.liquid-glow{filter:drop-shadow(0 0 14px rgba(25,195,242,0.55));}
+.liquid-glow.behind{filter:drop-shadow(0 0 6px rgba(25,195,242,0.25));opacity:0.72;}
+
+.readout{text-align:center;}
+.readout .pct{font-size:44px;font-weight:700;color:var(--orange);}
+.readout .remaining{font-size:14px;color:var(--text-dim);margin-top:2px;}
+
+.training-row{display:flex;align-items:center;gap:10px;width:100%;max-width:420px;}
+.training-toggle{flex:1;background:var(--panel);border:1px solid var(--graphite);border-radius:12px;padding:12px 14px;color:var(--text-dim);font-size:14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;}
+.training-toggle.on{border-color:var(--orange);color:var(--orange);}
+.training-toggle .tag{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dimmer);}
+.training-toggle.on .tag{color:var(--orange-dim);}
+
+.intensity-pop{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+.intensity-pop.show{display:flex;}
+.intensity-sheet{background:var(--panel2);width:100%;max-width:420px;border-radius:18px 18px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));}
+.intensity-sheet h3{margin:0 0 14px;font-size:13px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;}
+.intensity-opt{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--graphite);color:var(--text);font-size:16px;cursor:pointer;}
+.intensity-opt:last-child{border-bottom:none;}
+.intensity-opt .oz{color:var(--orange);font-weight:600;}
+
+.log-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:420px;}
+.log-btn{background:var(--panel);border:1px solid var(--graphite);border-radius:16px;padding:20px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--text);cursor:pointer;transition:transform 0.08s, border-color 0.15s;}
+.log-btn:active{transform:scale(0.96);border-color:var(--orange);}
+.log-btn .name{font-size:14px;color:var(--text-dim);}
+.log-btn .amt{font-size:22px;font-weight:700;color:var(--orange);}
+.log-btn.custom .name{color:var(--text-dim);}
+
+.undo-chip{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(120%);background:var(--panel2);border:1px solid var(--orange);color:var(--text);padding:10px 18px;border-radius:999px;font-size:14px;display:flex;align-items:center;gap:10px;transition:transform 0.25s ease;z-index:40;box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+.undo-chip.show{transform:translateX(-50%) translateY(0);}
+.undo-chip button{background:none;border:none;color:var(--orange);font-weight:600;font-size:14px;cursor:pointer;}
+
+.history-section{width:100%;max-width:420px;margin-top:6px;}
+.history-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
+.history-header h2{font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin:0;font-weight:600;}
+.streak{font-size:12px;color:var(--orange-dim);}
+.streak b{color:var(--orange);font-family:var(--mono);}
+.bars{display:flex;align-items:flex-end;gap:5px;height:70px;}
+.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;}
+.bar{width:100%;border-radius:4px 4px 2px 2px;background:var(--graphite);position:relative;min-height:3px;}
+.bar.has-data{background:var(--orange);}
+.bar-col .lbl{font-size:9px;color:var(--text-dimmer);}
+
+.weekly-card{width:100%;max-width:420px;background:var(--panel);border-radius:14px;padding:14px 16px;margin-top:2px;}
+.weekly-card h2{font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin:0 0 10px;font-weight:600;}
+.weekly-stats{display:flex;gap:10px;}
+.weekly-stat{flex:1;text-align:center;}
+.weekly-stat .val{font-size:18px;font-weight:700;color:var(--orange);}
+.weekly-stat .lbl{font-size:10px;color:var(--text-dimmer);margin-top:2px;text-transform:uppercase;letter-spacing:0.03em;}
+
+.cutoff-toast{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(120%);background:var(--panel2);border:1px solid var(--graphite-light);color:var(--text-dim);padding:10px 16px;border-radius:14px;font-size:13px;max-width:320px;text-align:center;transition:transform 0.25s ease;z-index:39;box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+.cutoff-toast.show{transform:translateX(-50%) translateY(0);}
+
+.toggle-row{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--graphite);border-radius:10px;padding:10px 12px;}
+.toggle-row span{font-size:13px;color:var(--text);}
+.toggle-row input[type="checkbox"]{width:20px;height:20px;accent-color:var(--orange);}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:60;padding:20px;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--panel2);border-radius:18px;padding:22px;width:100%;max-width:420px;max-height:86vh;overflow-y:auto;}
+.modal h2{margin:0 0 16px;font-size:16px;color:var(--text);}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.03em;}
+.field input,.field select{width:100%;background:var(--panel);border:1px solid var(--graphite);border-radius:10px;padding:10px 12px;color:var(--text);font-size:14px;font-family:var(--sans);}
+.field input.num-input{font-family:var(--mono);}
+.field-row{display:flex;gap:10px;}
+.field-row .field{flex:1;}
+.container-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.container-row input{background:var(--panel);border:1px solid var(--graphite);border-radius:8px;padding:8px 10px;color:var(--text);font-size:13px;}
+.container-row input.cname{flex:2;}
+.container-row input.coz{flex:1;font-family:var(--mono);}
+.container-row button{background:none;border:none;color:var(--text-dimmer);font-size:18px;cursor:pointer;padding:4px 8px;}
+.add-row-btn{background:var(--panel);border:1px dashed var(--graphite-light);border-radius:8px;color:var(--text-dim);padding:8px;width:100%;font-size:13px;cursor:pointer;margin-top:2px;}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+.btn{flex:1;padding:13px;border-radius:12px;border:none;font-size:14px;font-weight:600;cursor:pointer;}
+.btn.primary{background:var(--orange);color:#04181d;}
+.btn.secondary{background:var(--graphite);color:var(--text);}
+.btn.ghost{background:none;color:var(--text-dim);border:1px solid var(--graphite);}
+.geoloc-btn{background:var(--panel);border:1px solid var(--graphite);color:var(--text-dim);padding:8px 12px;border-radius:8px;font-size:12px;cursor:pointer;margin-top:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Hydro SD</h1>
+  <button class="gear-btn" id="settingsBtn" aria-label="Settings">&#9881;</button>
+</header>
+
+<main>
+  <div class="math-line">
+    <details class="math" id="mathDetails">
+      <summary><span>Today's target</span><span class="target-num num" id="targetSummaryNum">-- oz</span></summary>
+      <div class="breakdown num" id="breakdownText">--</div>
+    </details>
+  </div>
+
+  <div class="vessel-wrap">
+    <svg id="vessel" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="vesselClip">
+          <rect x="12" y="12" width="176" height="276" rx="26" ry="26"/>
+        </clipPath>
+      </defs>
+      <rect x="12" y="12" width="176" height="276" rx="26" ry="26" fill="var(--panel)" stroke="#2a2a2e" stroke-width="2"/>
+      <g clip-path="url(#vesselClip)">
+        <g id="liquidGroup" class="liquid-glow">
+          <rect id="liquidFill" x="0" y="288" width="200" height="300" fill="var(--orange)"/>
+          <g id="waveGroup">
+            <path id="wavePath1" fill="var(--orange)" opacity="0.9"
+              d="M0,0 Q25,-8 50,0 T100,0 T150,0 T200,0 T250,0 T300,0 T350,0 T400,0 V30 H0 Z"/>
+          </g>
+        </g>
+      </g>
+      <line id="paceLine" x1="12" y1="150" x2="188" y2="150" stroke="#5c5c62" stroke-width="1.5" stroke-dasharray="4 4" opacity="0"/>
+      <rect x="12" y="12" width="176" height="276" rx="26" ry="26" fill="none" stroke="#3c3c41" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <div class="readout">
+    <div class="pct num" id="pctText">0%</div>
+    <div class="remaining num" id="remainingText">-- oz to go</div>
+  </div>
+
+  <div class="training-row">
+    <div class="training-toggle" id="trainingToggle">
+      <span id="trainingLabel">Training day</span>
+      <span class="tag num" id="trainingTag">OFF</span>
+    </div>
+  </div>
+
+  <div class="log-grid" id="logGrid"></div>
+
+  <div class="history-section">
+    <div class="history-header">
+      <h2>Last 14 days</h2>
+      <div class="streak">Streak <b class="num" id="streakNum">0</b></div>
+    </div>
+    <div class="bars" id="barsRow"></div>
+  </div>
+
+  <div class="weekly-card">
+    <h2>This week</h2>
+    <div class="weekly-stats">
+      <div class="weekly-stat">
+        <div class="val num" id="weekAvgPct">--</div>
+        <div class="lbl">Avg</div>
+      </div>
+      <div class="weekly-stat">
+        <div class="val num" id="weekBestDay">--</div>
+        <div class="lbl">Best day</div>
+      </div>
+      <div class="weekly-stat">
+        <div class="val num" id="weekHeatShare">--</div>
+        <div class="lbl">Heat-driven</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="cutoff-toast" id="cutoffToast"></div>
+
+<div class="undo-chip" id="undoChip">
+  <span id="undoText">Logged</span>
+  <button id="undoBtn">Undo</button>
+</div>
+
+<div class="intensity-pop" id="intensityPop">
+  <div class="intensity-sheet">
+    <h3>Training intensity</h3>
+    <div class="intensity-opt" data-intensity="light"><span>Light</span><span class="oz num">+12 oz</span></div>
+    <div class="intensity-opt" data-intensity="normal"><span>Normal</span><span class="oz num">+20 oz</span></div>
+    <div class="intensity-opt" data-intensity="brutal"><span>Brutal</span><span class="oz num">+32 oz</span></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="customOverlay">
+  <div class="modal">
+    <h2>Custom amount</h2>
+    <div class="field">
+      <label>Ounces</label>
+      <input type="number" id="customOzInput" class="num-input" inputmode="numeric" placeholder="e.g. 16">
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="customCancel">Cancel</button>
+      <button class="btn primary" id="customLog">Log it</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="modal">
+    <h2>Settings</h2>
+
+    <div class="field">
+      <label>Base target (oz)</label>
+      <input type="number" id="setBase" class="num-input" inputmode="numeric">
+    </div>
+
+    <div class="field">
+      <label>Location label</label>
+      <input type="text" id="setLocLabel">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Latitude</label>
+        <input type="number" id="setLat" class="num-input" step="0.0001">
+      </div>
+      <div class="field">
+        <label>Longitude</label>
+        <input type="number" id="setLon" class="num-input" step="0.0001">
+      </div>
+    </div>
+    <button class="geoloc-btn" id="useGeoBtn">Use my current location</button>
+
+    <div class="field-row" style="margin-top:14px;">
+      <div class="field">
+        <label>Wake time</label>
+        <input type="time" id="setWake">
+      </div>
+      <div class="field">
+        <label>Sleep time</label>
+        <input type="time" id="setSleep">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Default training intensity</label>
+      <select id="setDefaultIntensity">
+        <option value="light">Light (+12 oz)</option>
+        <option value="normal">Normal (+20 oz)</option>
+        <option value="brutal">Brutal (+32 oz)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Containers</label>
+      <div id="containerRows"></div>
+      <button class="add-row-btn" id="addContainerBtn">+ Add container</button>
+    </div>
+
+    <div class="field">
+      <label>Pace nudges</label>
+      <div class="toggle-row">
+        <span>Notify me if I'm behind pace (noon / 3pm / 6pm)</span>
+        <input type="checkbox" id="setNudgesEnabled">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Training day auto-sync</label>
+      <div class="toggle-row">
+        <span>Read training days from GrindFlow automatically</span>
+        <input type="checkbox" id="setVolumeSync">
+      </div>
+      <div style="font-size:11px;color:var(--text-dimmer);margin-top:6px;line-height:1.4;">Only works if both apps are opened from the same web address (same origin) — otherwise the manual toggle still works fine. Tapping training manually always overrides auto-sync for that day.</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn ghost" id="settingsCancel">Cancel</button>
+      <button class="btn primary" id="settingsSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- Constants ---------- */
+var STORAGE_SETTINGS = 'hydro.settings.v1';
+var STORAGE_DAYS = 'hydro.days.v1';
+var STORAGE_FORECAST = 'hydro.forecast.v1';
+
+var INTENSITY_OZ = { light:12, normal:20, brutal:32 };
+
+var DEFAULT_SETTINGS = {
+  baseOz: 80,
+  locLabel: 'San Diego, CA',
+  lat: 32.7157,
+  lon: -117.1611,
+  wake: '07:00',
+  sleep: '22:00',
+  defaultIntensity: 'normal',
+  nudgesEnabled: false,
+  volumeSyncEnabled: false,
+  containers: [
+    { name:'Bottle', oz:32 },
+    { name:'Glass', oz:12 },
+    { name:'Shaker', oz:24 }
+  ]
+};
+
+/* ---------- Storage helpers ---------- */
+function loadJSON(key, fallback){
+  try{
+    var raw = localStorage.getItem(key);
+    if(!raw) return fallback;
+    return JSON.parse(raw);
+  }catch(e){ return fallback; }
+}
+function saveJSON(key, val){
+  localStorage.setItem(key, JSON.stringify(val));
+}
+
+function loadSettings(){
+  var s = loadJSON(STORAGE_SETTINGS, null);
+  if(!s){ s = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); saveJSON(STORAGE_SETTINGS, s); }
+  return s;
+}
+function saveSettings(s){ saveJSON(STORAGE_SETTINGS, s); }
+
+function loadDays(){ return loadJSON(STORAGE_DAYS, {}); }
+function saveDays(d){ saveJSON(STORAGE_DAYS, d); }
+
+function loadForecastCache(){ return loadJSON(STORAGE_FORECAST, null); }
+function saveForecastCache(c){ saveJSON(STORAGE_FORECAST, c); }
+
+/* ---------- Date / logical day ---------- */
+function pad2(n){ return n<10 ? '0'+n : ''+n; }
+function calendarDateKey(d){
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+function parseHM(str){
+  var parts = (str||'07:00').split(':');
+  return { h: parseInt(parts[0],10)||0, m: parseInt(parts[1],10)||0 };
+}
+function atTime(date, hm){
+  var d = new Date(date);
+  d.setHours(hm.h, hm.m, 0, 0);
+  return d;
+}
+// Logical day: the day "starts" at wake time. If now is before today's wake time,
+// we're still within the logical day that began at yesterday's wake time.
+function logicalDayKey(now, wakeStr){
+  var hm = parseHM(wakeStr);
+  var wakeToday = atTime(now, hm);
+  var ref = new Date(now);
+  if(now.getTime() < wakeToday.getTime()){
+    ref.setDate(ref.getDate()-1);
+  }
+  return calendarDateKey(ref);
+}
+function logicalDayStart(now, wakeStr){
+  var key = logicalDayKey(now, wakeStr);
+  var parts = key.split('-').map(Number);
+  var d = new Date(parts[0], parts[1]-1, parts[2]);
+  var hm = parseHM(wakeStr);
+  return atTime(d, hm);
+}
+
+/* ---------- Target engine ---------- */
+function heatOzFromTemp(highF){
+  if(highF === null || highF === undefined || isNaN(highF)) return 0;
+  var diff = highF - 75;
+  if(diff <= 0) return 0;
+  var steps = Math.floor(diff/5);
+  return Math.min(32, steps*8);
+}
+
+function computeBreakdown(settings, forecastEntry, trainingOn, trainingIntensity){
+  var base = settings.baseOz;
+  var heat = 0, heatTemp = null, stale = false;
+  if(forecastEntry && forecastEntry.high !== null && forecastEntry.high !== undefined){
+    heat = heatOzFromTemp(forecastEntry.high);
+    heatTemp = Math.round(forecastEntry.high);
+    stale = !!forecastEntry.stale;
+  }
+  var training = trainingOn ? (INTENSITY_OZ[trainingIntensity] || INTENSITY_OZ.normal) : 0;
+  var total = base + heat + training;
+  return { base:base, heat:heat, heatTemp:heatTemp, stale:stale, training:training, trainingIntensity:trainingIntensity, trainingOn:trainingOn, total:total };
+}
+
+function formatMathLine(b){
+  var parts = [b.base + ' base'];
+  if(b.heat > 0){
+    parts.push(b.heat + ' heat (' + b.heatTemp + '°F' + (b.stale?', stale':'') + ')');
+  }
+  if(b.trainingOn){
+    parts.push(b.training + ' training');
+  }
+  return parts.join(' + ') + ' = ' + b.total + ' oz';
+}
+
+/* ---------- Forecast fetching ---------- */
+function fetchForecast(lat, lon){
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+    '&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=1';
+  return fetch(url, { cache:'no-store' }).then(function(res){
+    if(!res.ok) throw new Error('forecast http ' + res.status);
+    return res.json();
+  }).then(function(data){
+    var high = null;
+    if(data && data.daily && data.daily.temperature_2m_max && data.daily.temperature_2m_max.length){
+      high = data.daily.temperature_2m_max[0];
+    }
+    if(high === null) throw new Error('no forecast data');
+    return { high: high, fetchedAt: Date.now(), dateKey: calendarDateKey(new Date()), stale:false };
+  });
+}
+
+function getForecastEntry(settings){
+  // returns a promise resolving to {high, stale, dateKey} best-effort
+  var cache = loadForecastCache();
+  var todayKey = calendarDateKey(new Date());
+  var needsFetch = !cache || cache.dateKey !== todayKey;
+
+  if(!needsFetch){
+    return Promise.resolve(cache);
+  }
+  return fetchForecast(settings.lat, settings.lon).then(function(fresh){
+    saveForecastCache(fresh);
+    return fresh;
+  }).catch(function(){
+    if(cache){
+      var staleCopy = Object.assign({}, cache, { stale:true });
+      return staleCopy;
+    }
+    return null;
+  });
+}
+
+/* ---------- App state ---------- */
+var settings = loadSettings();
+var days = loadDays();
+var forecastEntry = null;
+var undoTimer = null;
+var pendingUndo = null;
+var currentDayKey = null;
+
+/* ---------- Day record management ---------- */
+function ensureDay(key){
+  if(!days[key]){
+    days[key] = {
+      target: settings.baseOz,
+      breakdown: null,
+      logs: [],
+      trainingOn: false,
+      trainingIntensity: settings.defaultIntensity,
+      trainingSource: 'auto',
+      nudgesFired: {}
+    };
+  }
+  if(!days[key].nudgesFired) days[key].nudgesFired = {};
+  if(!days[key].trainingSource) days[key].trainingSource = 'manual'; // pre-existing days predate sync feature
+  return days[key];
+}
+
+function recomputeDayTarget(key){
+  var day = ensureDay(key);
+  var b = computeBreakdown(settings, forecastEntry, day.trainingOn, day.trainingIntensity);
+  day.breakdown = b;
+  day.target = b.total;
+  saveDays(days);
+  return day;
+}
+
+function dayTotalOz(day){
+  return day.logs.reduce(function(sum, l){ return sum + l.oz; }, 0);
+}
+
+/* ---------- Rendering ---------- */
+var elMathSummary = document.getElementById('targetSummaryNum');
+var elBreakdown = document.getElementById('breakdownText');
+var elPct = document.getElementById('pctText');
+var elRemaining = document.getElementById('remainingText');
+var elLiquidFill = document.getElementById('liquidFill');
+var elWaveGroup = document.getElementById('waveGroup');
+var elLiquidGroup = document.getElementById('liquidGroup');
+var elPaceLine = document.getElementById('paceLine');
+var elLogGrid = document.getElementById('logGrid');
+var elTrainingToggle = document.getElementById('trainingToggle');
+var elTrainingTag = document.getElementById('trainingTag');
+var elBarsRow = document.getElementById('barsRow');
+var elStreakNum = document.getElementById('streakNum');
+var elUndoChip = document.getElementById('undoChip');
+var elUndoText = document.getElementById('undoText');
+
+var VESSEL_TOP = 14, VESSEL_BOTTOM = 286;
+
+function render(){
+  currentDayKey = logicalDayKey(new Date(), settings.wake);
+  var day = ensureDay(currentDayKey);
+  var syncChanged = syncTrainingFromVolume(currentDayKey);
+  if(syncChanged || !day.breakdown){ recomputeDayTarget(currentDayKey); day = days[currentDayKey]; }
+
+  var total = dayTotalOz(day);
+  var target = day.target || 1;
+  var pct = Math.round((total / target) * 100);
+  var remaining = Math.max(0, target - total);
+
+  elMathSummary.textContent = target + ' oz';
+  elBreakdown.innerHTML = formatMathLineHTML(day.breakdown);
+  elPct.textContent = pct + '%';
+  elRemaining.textContent = remaining > 0 ? (remaining + ' oz to go') : ('done — +' + (total-target) + ' oz over');
+
+  // vessel fill
+  var fillFrac = Math.max(0, Math.min(1, total/target));
+  var fillY = VESSEL_BOTTOM - fillFrac*(VESSEL_BOTTOM-VESSEL_TOP);
+  elLiquidFill.setAttribute('y', fillY);
+  elWaveGroup.setAttribute('transform','translate(0,' + fillY + ')');
+
+  // pace
+  var paceFrac = computePaceFraction();
+  if(paceFrac === null){
+    elPaceLine.setAttribute('opacity','0');
+  } else {
+    var paceY = VESSEL_BOTTOM - Math.max(0,Math.min(1,paceFrac))*(VESSEL_BOTTOM-VESSEL_TOP);
+    elPaceLine.setAttribute('y1', paceY);
+    elPaceLine.setAttribute('y2', paceY);
+    elPaceLine.setAttribute('opacity','0.5');
+  }
+
+  var behindPace = paceFrac !== null && fillFrac < paceFrac - 0.05;
+  elLiquidGroup.classList.toggle('behind', behindPace);
+
+  // training toggle UI
+  elTrainingToggle.classList.toggle('on', day.trainingOn);
+  var sourceTag = (settings.volumeSyncEnabled && day.trainingSource === 'auto') ? ' · AUTO' : '';
+  elTrainingTag.textContent = day.trainingOn ? (day.trainingIntensity.toUpperCase() + ' +' + INTENSITY_OZ[day.trainingIntensity] + ' OZ' + sourceTag) : ('OFF' + sourceTag);
+
+  renderLogButtons();
+  renderHistory();
+  renderWeeklySummary();
+  checkPaceNudges(paceFrac, fillFrac);
+}
+
+function formatMathLineHTML(b){
+  var line = formatMathLine(b);
+  if(b.stale){
+    return line.replace('stale', '<span class="stale">stale</span>');
+  }
+  return line;
+}
+
+function computePaceFraction(){
+  var now = new Date();
+  var dayStart = logicalDayStart(now, settings.wake);
+  var wakeHM = parseHM(settings.wake), sleepHM = parseHM(settings.sleep);
+  var sleepDate = new Date(dayStart);
+  // sleep occurs same calendar cycle after wake; if sleep hour < wake hour, it's next day
+  sleepDate.setHours(sleepHM.h, sleepHM.m, 0, 0);
+  if(sleepDate.getTime() <= dayStart.getTime()){
+    sleepDate.setDate(sleepDate.getDate()+1);
+  }
+  var span = sleepDate.getTime() - dayStart.getTime();
+  if(span <= 0) return null;
+  var elapsed = now.getTime() - dayStart.getTime();
+  if(elapsed < 0) return 0;
+  return Math.max(0, Math.min(1, elapsed/span));
+}
+
+function renderLogButtons(){
+  elLogGrid.innerHTML = '';
+  settings.containers.forEach(function(c){
+    var btn = document.createElement('div');
+    btn.className = 'log-btn';
+    btn.innerHTML = '<div class="name">'+escapeHtml(c.name)+'</div><div class="amt num">'+c.oz+' oz</div>';
+    btn.addEventListener('click', function(){ logAmount(c.oz, c.name); });
+    elLogGrid.appendChild(btn);
+  });
+  var custom = document.createElement('div');
+  custom.className = 'log-btn custom';
+  custom.innerHTML = '<div class="name">Custom</div><div class="amt num">+ oz</div>';
+  custom.addEventListener('click', openCustomModal);
+  elLogGrid.appendChild(custom);
+}
+
+function renderHistory(){
+  elBarsRow.innerHTML = '';
+  var now = new Date();
+  var keys = [];
+  for(var i=13;i>=0;i--){
+    var d = new Date(now);
+    d.setDate(d.getDate()-i);
+    keys.push(logicalDayKey(d, settings.wake));
+  }
+  // dedupe while preserving order (in case of odd wake-time edge cases)
+  var seen = {};
+  keys = keys.filter(function(k){ if(seen[k]) return false; seen[k]=true; return true; });
+
+  var maxBars = 14;
+  var recentKeys = keys.slice(Math.max(0, keys.length-maxBars));
+
+  recentKeys.forEach(function(key){
+    var day = days[key];
+    var col = document.createElement('div');
+    col.className = 'bar-col';
+    var bar = document.createElement('div');
+    bar.className = 'bar';
+    var pct = 0;
+    if(day && day.target){
+      pct = dayTotalOz(day)/day.target*100;
+      bar.classList.add('has-data');
+    }
+    var clamped = Math.max(2, Math.min(100, pct));
+    bar.style.height = clamped + '%';
+    bar.style.opacity = day ? Math.max(0.25, Math.min(1, pct/100)) : 0.15;
+    var lbl = document.createElement('div');
+    lbl.className = 'lbl num';
+    var d2 = new Date(key);
+    lbl.textContent = (d2.getMonth()+1) + '/' + d2.getDate();
+    col.appendChild(bar);
+    col.appendChild(lbl);
+    elBarsRow.appendChild(col);
+  });
+
+  // streak: consecutive days (ending most recent complete/current) with >=90%
+  var streak = 0;
+  for(var j=recentKeys.length-1;j>=0;j--){
+    var dkey = recentKeys[j];
+    var d3 = days[dkey];
+    if(!d3 || !d3.target) break;
+    var p = dayTotalOz(d3)/d3.target*100;
+    if(p >= 90) streak++;
+    else break;
+  }
+  elStreakNum.textContent = streak;
+}
+
+/* ---------- Weekly summary ---------- */
+var elWeekAvg = document.getElementById('weekAvgPct');
+var elWeekBest = document.getElementById('weekBestDay');
+var elWeekHeat = document.getElementById('weekHeatShare');
+
+function renderWeeklySummary(){
+  var now = new Date();
+  var keys = [];
+  for(var i=6;i>=0;i--){
+    var d = new Date(now);
+    d.setDate(d.getDate()-i);
+    keys.push(logicalDayKey(d, settings.wake));
+  }
+  var seen = {};
+  keys = keys.filter(function(k){ if(seen[k]) return false; seen[k]=true; return true; });
+
+  var pctSum = 0, pctCount = 0;
+  var bestPct = -1, bestKey = null;
+  var heatSum = 0, targetSum = 0;
+
+  keys.forEach(function(key){
+    var day = days[key];
+    if(!day || !day.target) return;
+    var total = dayTotalOz(day);
+    var pct = total/day.target*100;
+    pctSum += pct; pctCount++;
+    if(pct > bestPct){ bestPct = pct; bestKey = key; }
+    targetSum += day.target;
+    if(day.breakdown && day.breakdown.heat) heatSum += day.breakdown.heat;
+  });
+
+  elWeekAvg.textContent = pctCount ? Math.round(pctSum/pctCount) + '%' : '--';
+
+  if(bestKey){
+    var bd = new Date(bestKey);
+    elWeekBest.textContent = (bd.getMonth()+1) + '/' + bd.getDate();
+  } else {
+    elWeekBest.textContent = '--';
+  }
+
+  elWeekHeat.textContent = targetSum > 0 ? Math.round(heatSum/targetSum*100) + '%' : '--';
+}
+
+/* ---------- Evening cutoff warning ---------- */
+var elCutoffToast = document.getElementById('cutoffToast');
+var cutoffTimer = null;
+var LARGE_AMOUNT_OZ = 24;
+var CUTOFF_WINDOW_MIN = 120;
+
+function checkEveningCutoff(oz){
+  if(oz < LARGE_AMOUNT_OZ) return;
+  var now = new Date();
+  var sleepHM = parseHM(settings.sleep);
+  var sleepToday = atTime(now, sleepHM);
+  var minsToSleep = (sleepToday.getTime() - now.getTime()) / 60000;
+  if(minsToSleep > 0 && minsToSleep <= CUTOFF_WINDOW_MIN){
+    showCutoffToast('That\'s a big one this close to bedtime — future you at 3am might notice.');
+  }
+}
+
+function showCutoffToast(msg){
+  if(cutoffTimer) clearTimeout(cutoffTimer);
+  elCutoffToast.textContent = msg;
+  elCutoffToast.classList.add('show');
+  cutoffTimer = setTimeout(function(){
+    elCutoffToast.classList.remove('show');
+  }, 5000);
+}
+
+/* ---------- Pace nudges (Notification API, optional) ---------- */
+var NUDGE_CHECKPOINTS = [
+  { key:'noon', h:12, m:0 },
+  { key:'three', h:15, m:0 },
+  { key:'six', h:18, m:0 }
+];
+var NUDGE_MATCH_WINDOW_MIN = 3;
+
+function checkPaceNudges(paceFrac, fillFrac){
+  if(!settings.nudgesEnabled) return;
+  if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  if(paceFrac === null) return;
+
+  var day = ensureDay(currentDayKey);
+  var behind = fillFrac < paceFrac - 0.05;
+  if(!behind) return;
+
+  var now = new Date();
+  NUDGE_CHECKPOINTS.forEach(function(cp){
+    if(day.nudgesFired[cp.key]) return;
+    var cpTime = atTime(now, { h:cp.h, m:cp.m });
+    var diffMin = (now.getTime() - cpTime.getTime()) / 60000;
+    if(diffMin >= 0 && diffMin <= NUDGE_MATCH_WINDOW_MIN){
+      try{
+        new Notification('Hydro SD', { body: 'A bit behind pace today — no rush, just a nudge to sip some water.' });
+      }catch(e){}
+      day.nudgesFired[cp.key] = true;
+      saveDays(days);
+    }
+  });
+}
+
+/* ---------- Volume (GrindFlow) training-day sync ----------
+   Reads the GrindFlow strength-training app's own localStorage record
+   ('forge_state') to auto-detect training days and their intensity,
+   instead of requiring a manual toggle. This ONLY works if Hydro SD and
+   GrindFlow are served from the same browser origin (e.g. both hosted
+   under the same *.github.io domain) — localStorage never crosses origins,
+   so if they're on different domains this will simply find nothing and
+   the manual toggle keeps working as a fallback. */
+var VOLUME_STATE_KEY = 'forge_state';
+
+function readVolumeTrainingForToday(){
+  var raw;
+  try{ raw = localStorage.getItem(VOLUME_STATE_KEY); }catch(e){ return null; }
+  if(!raw) return null;
+  var vstate;
+  try{ vstate = JSON.parse(raw); }catch(e){ return null; }
+
+  var todayKey = calendarDateKey(new Date()); // GrindFlow keys its days by calendar date (midnight-based)
+  var rpes = [];
+  var found = false;
+
+  // 1. Prefer a finalized session in history for today.
+  var histEntry = (vstate.history || []).find(function(h){ return h.date === todayKey; });
+  if(histEntry){
+    found = true;
+    (histEntry.exercises || []).forEach(function(ex){
+      (ex.sets || []).forEach(function(s){
+        if(s.rpe !== undefined && s.rpe !== null) rpes.push(s.rpe);
+      });
+    });
+  }
+
+  // 2. Fall back to an in-progress session (todayLog) with at least one completed exercise.
+  if(!found && vstate.todayLog && vstate.todayLog[todayKey]){
+    var log = vstate.todayLog[todayKey];
+    Object.keys(log).forEach(function(exId){
+      var entry = log[exId];
+      if(entry && entry.complete){
+        found = true;
+        (entry.sets || []).forEach(function(s){
+          if(s.rpe !== undefined && s.rpe !== null) rpes.push(s.rpe);
+        });
+      }
+    });
+  }
+
+  if(!found) return null;
+
+  var intensity = 'normal';
+  if(rpes.length){
+    var avgRpe = rpes.reduce(function(a,b){ return a+b; }, 0) / rpes.length;
+    if(avgRpe <= 5) intensity = 'light';
+    else if(avgRpe >= 8) intensity = 'brutal';
+    else intensity = 'normal';
+  }
+  return { trainingOn: true, trainingIntensity: intensity };
+}
+
+function syncTrainingFromVolume(key){
+  if(!settings.volumeSyncEnabled) return false;
+  var day = ensureDay(key);
+  if(day.trainingSource === 'manual') return false; // a manual override for today always wins
+
+  var v = readVolumeTrainingForToday();
+  var changed = false;
+  if(v){
+    if(day.trainingOn !== v.trainingOn || day.trainingIntensity !== v.trainingIntensity){
+      day.trainingOn = v.trainingOn;
+      day.trainingIntensity = v.trainingIntensity;
+      changed = true;
+    }
+    day.trainingSource = 'auto';
+  }
+  // If no Volume session found, leave whatever auto state is there (don't flip back off
+  // mid-day just because a read raced the write) — it only ever turns ON automatically.
+  if(changed) saveDays(days);
+  return changed;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+/* ---------- Logging ---------- */
+function logAmount(oz, label){
+  var day = ensureDay(currentDayKey);
+  var entry = { oz: oz, ts: Date.now(), label: label||null };
+  day.logs.push(entry);
+  saveDays(days);
+  render();
+  showUndo(entry, day);
+  checkEveningCutoff(oz);
+}
+
+function showUndo(entry, day){
+  if(undoTimer) clearTimeout(undoTimer);
+  pendingUndo = { entry: entry, day: day };
+  elUndoText.textContent = 'Logged +' + entry.oz + ' oz';
+  elUndoChip.classList.add('show');
+  undoTimer = setTimeout(function(){
+    elUndoChip.classList.remove('show');
+    pendingUndo = null;
+  }, 5000);
+}
+
+document.getElementById('undoBtn').addEventListener('click', function(){
+  if(!pendingUndo) return;
+  var day = pendingUndo.day;
+  var idx = day.logs.indexOf(pendingUndo.entry);
+  if(idx === -1){
+    // fallback: remove by matching ts
+    idx = day.logs.findIndex(function(l){ return l.ts === pendingUndo.entry.ts; });
+  }
+  if(idx > -1) day.logs.splice(idx,1);
+  saveDays(days);
+  clearTimeout(undoTimer);
+  elUndoChip.classList.remove('show');
+  pendingUndo = null;
+  render();
+});
+
+/* ---------- Custom amount modal ---------- */
+var customOverlay = document.getElementById('customOverlay');
+var customOzInput = document.getElementById('customOzInput');
+function openCustomModal(){
+  customOzInput.value = '';
+  customOverlay.classList.add('show');
+  setTimeout(function(){ customOzInput.focus(); }, 50);
+}
+document.getElementById('customCancel').addEventListener('click', function(){
+  customOverlay.classList.remove('show');
+});
+document.getElementById('customLog').addEventListener('click', function(){
+  var v = parseFloat(customOzInput.value);
+  if(!isNaN(v) && v > 0){
+    logAmount(Math.round(v), 'Custom');
+  }
+  customOverlay.classList.remove('show');
+});
+
+/* ---------- Training toggle (tap + long-press) ---------- */
+var intensityPop = document.getElementById('intensityPop');
+var longPressTimer = null;
+var longPressFired = false;
+
+elTrainingToggle.addEventListener('pointerdown', function(){
+  longPressFired = false;
+  longPressTimer = setTimeout(function(){
+    longPressFired = true;
+    intensityPop.classList.add('show');
+  }, 500);
+});
+elTrainingToggle.addEventListener('pointerup', function(){
+  clearTimeout(longPressTimer);
+  if(!longPressFired){
+    var day = ensureDay(currentDayKey);
+    day.trainingOn = !day.trainingOn;
+    day.trainingSource = 'manual';
+    recomputeDayTarget(currentDayKey);
+    render();
+  }
+});
+elTrainingToggle.addEventListener('pointerleave', function(){
+  clearTimeout(longPressTimer);
+});
+
+intensityPop.addEventListener('click', function(e){
+  var opt = e.target.closest('.intensity-opt');
+  if(!opt){
+    if(e.target === intensityPop) intensityPop.classList.remove('show');
+    return;
+  }
+  var intensity = opt.getAttribute('data-intensity');
+  var day = ensureDay(currentDayKey);
+  day.trainingIntensity = intensity;
+  day.trainingOn = true;
+  day.trainingSource = 'manual';
+  recomputeDayTarget(currentDayKey);
+  intensityPop.classList.remove('show');
+  render();
+});
+
+/* ---------- Settings modal ---------- */
+var settingsOverlay = document.getElementById('settingsOverlay');
+document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('settingsCancel').addEventListener('click', function(){
+  settingsOverlay.classList.remove('show');
+});
+
+function openSettings(){
+  document.getElementById('setBase').value = settings.baseOz;
+  document.getElementById('setLocLabel').value = settings.locLabel;
+  document.getElementById('setLat').value = settings.lat;
+  document.getElementById('setLon').value = settings.lon;
+  document.getElementById('setWake').value = settings.wake;
+  document.getElementById('setSleep').value = settings.sleep;
+  document.getElementById('setDefaultIntensity').value = settings.defaultIntensity;
+  document.getElementById('setNudgesEnabled').checked = !!settings.nudgesEnabled;
+  document.getElementById('setVolumeSync').checked = !!settings.volumeSyncEnabled;
+  renderContainerRows(settings.containers);
+  settingsOverlay.classList.add('show');
+}
+
+var containerRowsEl = document.getElementById('containerRows');
+function renderContainerRows(containers){
+  containerRowsEl.innerHTML = '';
+  containers.forEach(function(c, idx){
+    addContainerRow(c.name, c.oz, idx);
+  });
+}
+function addContainerRow(name, oz){
+  var row = document.createElement('div');
+  row.className = 'container-row';
+  row.innerHTML =
+    '<input class="cname" type="text" value="'+escapeHtml(name||'')+'" placeholder="Name">' +
+    '<input class="coz" type="number" value="'+(oz!==undefined?oz:'')+'" placeholder="oz">' +
+    '<button type="button">✕</button>';
+  row.querySelector('button').addEventListener('click', function(){ row.remove(); });
+  containerRowsEl.appendChild(row);
+}
+document.getElementById('addContainerBtn').addEventListener('click', function(){
+  addContainerRow('', '');
+});
+
+document.getElementById('useGeoBtn').addEventListener('click', function(){
+  if(!navigator.geolocation){ return; }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    document.getElementById('setLat').value = pos.coords.latitude.toFixed(4);
+    document.getElementById('setLon').value = pos.coords.longitude.toFixed(4);
+  }, function(){ /* silent fail */ }, { timeout:8000 });
+});
+
+document.getElementById('settingsSave').addEventListener('click', function(){
+  var newBase = parseFloat(document.getElementById('setBase').value) || DEFAULT_SETTINGS.baseOz;
+  var newLat = parseFloat(document.getElementById('setLat').value);
+  var newLon = parseFloat(document.getElementById('setLon').value);
+  var locationChanged = (newLat !== settings.lat) || (newLon !== settings.lon);
+
+  settings.baseOz = newBase;
+  settings.locLabel = document.getElementById('setLocLabel').value || settings.locLabel;
+  settings.lat = isNaN(newLat) ? settings.lat : newLat;
+  settings.lon = isNaN(newLon) ? settings.lon : newLon;
+  settings.wake = document.getElementById('setWake').value || settings.wake;
+  settings.sleep = document.getElementById('setSleep').value || settings.sleep;
+  settings.defaultIntensity = document.getElementById('setDefaultIntensity').value;
+
+  var nudgesWanted = document.getElementById('setNudgesEnabled').checked;
+  settings.nudgesEnabled = nudgesWanted;
+  settings.volumeSyncEnabled = document.getElementById('setVolumeSync').checked;
+  if(nudgesWanted && typeof Notification !== 'undefined' && Notification.permission === 'default'){
+    Notification.requestPermission().then(function(perm){
+      if(perm !== 'granted'){ settings.nudgesEnabled = false; saveSettings(settings); }
+    });
+  }
+
+  var newContainers = [];
+  containerRowsEl.querySelectorAll('.container-row').forEach(function(row){
+    var name = row.querySelector('.cname').value.trim();
+    var oz = parseFloat(row.querySelector('.coz').value);
+    if(name && oz > 0) newContainers.push({ name:name, oz:Math.round(oz) });
+  });
+  if(newContainers.length) settings.containers = newContainers;
+
+  saveSettings(settings);
+  settingsOverlay.classList.remove('show');
+
+  if(locationChanged){
+    saveForecastCache(null);
+    refreshForecastAndRender();
+  } else {
+    // recompute today's target with new base/training but keep cached heat
+    recomputeDayTarget(currentDayKey);
+    render();
+  }
+});
+
+/* ---------- Forecast refresh ---------- */
+function refreshForecastAndRender(){
+  getForecastEntry(settings).then(function(entry){
+    forecastEntry = entry;
+    currentDayKey = logicalDayKey(new Date(), settings.wake);
+    recomputeDayTarget(currentDayKey);
+    render();
+  });
+}
+
+/* ---------- Wave animation (CSS) ---------- */
+var waveStyle = document.createElement('style');
+waveStyle.textContent =
+  '#waveGroup path{ animation: waveScroll 3.2s linear infinite; }' +
+  '@keyframes waveScroll{ from{ transform: translateX(0);} to{ transform: translateX(-200px);} }' +
+  '#liquidFill{ transition: y 0.6s cubic-bezier(.4,0,.2,1);} ' +
+  '#waveGroup{ transition: transform 0.6s cubic-bezier(.4,0,.2,1);}';
+document.head.appendChild(waveStyle);
+
+/* ---------- Periodic re-render (pace line, time-based) ---------- */
+setInterval(render, 60000);
+
+/* ---------- Service worker ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+
+/* ---------- Init ---------- */
+refreshForecastAndRender();
+
+})();
+</script>
+</body>
+</html>
